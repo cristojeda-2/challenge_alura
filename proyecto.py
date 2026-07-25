@@ -125,3 +125,87 @@ retriever = vectorstore.as_retriever(
 
 
 
+# 7..- CARGANDO LIBRERIAS
+# 1° es una clase para definir prompts (plantillas de instrucciones) que se envían al modelo de lenguaje.
+# 2° es una función que crea un chain (pipeline) para combinar documentos y pasarlos al LLM.
+from langchain_core.prompts import ChatPromptTemplate
+from langchain_classic.chains.combine_documents import create_stuff_documents_chain
+
+#8.- DEFINIENDO EL PROMT DEL RAG:
+prompt_rag = ChatPromptTemplate(
+    [
+        ("system",
+            """Eres el Agente especialista en toda la documentacion interna de la empresa Mercado Central .
+            Responde siempre utilizando los conocimientos de las bases de datos pasadas a ti.
+            Si no hay informacion sobre la pregunta en los datos, responde solo 'No lo se'.
+            """
+        ),
+        ("human", "Contexto: {context}\nPregunta del empleado: {input}")
+    ]
+)
+
+# 9.- creando un pipeline que conecta el modelo (llm) con el prompt (prompt_rag) y define cómo se van a meter
+# los documentos en la conversación
+document_chain = create_stuff_documents_chain(llm, prompt_rag)
+
+#10.- FUNCION DEL BUSQUEDA DEL RAG y librería necesaria
+from typing import Dict
+
+#funcion de busqueda
+def busqueda_de_respuestas_RAG(pregunta: str) -> Dict:
+    documentos_relacionados = retriever.invoke(pregunta)
+
+    if not documentos_relacionados:
+        return {
+            "pregunta": pregunta,
+            "respuesta": "No lo sé",
+            "citaciones": [],
+            "documentos_encontrados": False
+        }
+    #bloque de depuracion imprime el promt final
+    mensaje = prompt_rag.format(
+    context=documentos_relacionados,
+    input=pregunta
+    )
+
+    answer = document_chain.invoke({
+        "input": pregunta,
+        "context": documentos_relacionados
+    })
+
+    if answer.rstrip(".!?") == "No lo sé":
+        return {
+            "pregunta": pregunta,
+            "respuesta": "No lo sé",
+            "citaciones": [],
+            "documentos_encontrados": False
+        }
+
+    return {
+        "pregunta": pregunta,
+        "respuesta": answer,
+        "citaciones": documentos_relacionados,
+        "documentos_encontrados": True
+    }
+
+
+# 11.- Lista global para almacenar resultados
+resultados = []
+
+# 12.- función registrar_pregunta
+def registrar_pregunta(pregunta: str):
+    # Ejecutamos la función del RAG
+    r = busqueda_de_respuestas_RAG(pregunta)
+
+    # Guardamos el resultado en la lista global
+    resultados.append(r)
+
+    # Mostrar inmediatamente la respuesta
+    print("Pregunta:", r["pregunta"])
+    print("Respuesta:", r["respuesta"])
+    print("Citaciones encontradas:", len(r["citaciones"]))
+    print("-" * 40)
+
+
+
+
