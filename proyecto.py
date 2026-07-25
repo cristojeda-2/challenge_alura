@@ -92,4 +92,36 @@ for n in Path("docs").glob("*.pdf"):
         print(f"Error cargando archivo: {n.name}: {e}")
 
 
+#3.- SEPARAndo DE LOS ARCHIVOS PDF EN CHUNKS O SPLITTER  AQUI CONTENIDO EN VARIABLE: DOCS_SPLITS
+from langchain_text_splitters import RecursiveCharacterTextSplitter
+
+splitter = RecursiveCharacterTextSplitter(chunk_size=300, chunk_overlap=30)
+
+docs_splits = splitter.split_documents(docs)
+
+
+# 5.- #CONFIGURAR EL MODELO DE EMBEDINGS
+
+from langchain_google_genai import GoogleGenerativeAIEmbeddings
+
+modelo_embeddings = GoogleGenerativeAIEmbeddings(
+    model="models/gemini-embedding-001",
+    google_api_key=GEMINI_API_KEY
+)
+
+# 6.- # CARGAR EL VECTORSTORE (FAISS-CPU)
+# ES EL ENTORNO POR BUSQUEDA DE SIMILARIDAD DE VECTORES
+# Usa el modelo y convierte los chunks(docs_splits) en vectores
+
+from langchain_community.vectorstores import FAISS
+
+vectorstore = FAISS.from_documents(docs_splits, modelo_embeddings)
+
+# variable retriever de busqueda por similaridad y por diccionario (threshold = limite del chunks "k" = chunks relacionados a la pregunta)
+retriever = vectorstore.as_retriever(
+    search_type="similarity_score_threshold",
+    search_kwargs={"score_threshold": 0.3, "k": 3}
+)
+
+
 
