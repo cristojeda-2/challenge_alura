@@ -232,3 +232,79 @@ def nodo_agente(state: AgentState) -> AgentState:
 
 
 
+
+#5.- Implementando los nodos: autoresolver, pedir_info y abrir_tickets
+
+def nodo_auto_resolver(state: AgentState) -> AgentState:
+    print("Ejecutando nodo 'auto_resolver'...")
+    respuesta_RAG = busqueda_de_respuestas_RAG(state["pregunta"])
+
+    update: AgentState = {
+        "respuesta": respuesta_RAG["respuesta"],
+        "citaciones": respuesta_RAG["citaciones"],
+        "rag_exito": respuesta_RAG["documentos_encontrados"]
+    }
+
+    # Analizando la respuesta del RAG
+    if respuesta_RAG["documentos_encontrados"]:
+        update["accion_final"] = "AUTO_RESOLVER"
+    else:
+        update["accion_final"] = "pedir_info"
+
+    return update
+
+# 6.- Implementando el nodo pedir información
+def nodo_pedir_info(state: AgentState) -> AgentState:
+    print("Ejecutando nodo 'pedir_info'...");
+    return {
+        "respuesta": "Necesito más informaciones sobre tu pedido.",
+        "citaciones": [],
+        "accion_final": "PEDIR_INFO"
+    }
+
+#7.- Implementando el nodo abrir ticket
+def nodo_abrir_ticket(state: AgentState) -> AgentState:
+    print("Ejecutando nodo 'abrir_ticket'...");
+    tri = state["agente"];
+    return {
+        "respuesta": f"Abrir ticket con urgencia {tri['urgencia']}. Pedido: {state['pregunta']}.",
+        "citaciones": [],
+        "accion_final": "ABRIR_TICKET"
+    }
+
+# 8.- Funciones para la ARISTAS DE DESICION deL "nodo_Agente_clasificador" y la arista de decisión después
+# del "nodo_Agente_clasificador"
+
+def arista_decision_agente(state: AgentState) -> str:
+    print("Decidiendo el flujo después del nodo 'agente'...")
+    tri = state["agente"]
+
+    # Primera decisión según el agente
+    if tri["decision"] == "AUTO_RESOLVER":
+        return "rag"
+    elif tri["decision"] == "PEDIR_INFO":
+        return "info"
+    else:
+        return "ticket"
+
+# 9.- Creando la arista de decisión después del RAG
+def arista_decision_rag(state: AgentState) -> str:
+    print("Decidiendo el flujo después del nodo 'auto_resolver'...")
+    if state["rag_exito"]:
+        print("RAG con exito, finalizando el flujo.")
+        return "ok"
+
+    # Lógica adicional: revisar si la pregunta implica abrir ticket
+    KEYWORDS_ABRIR_TICKET = [
+        "aprobación", "aprobar", "excepción", "liberación", "autorización",
+        "autorizar", "abrir ticket", "acceso especial", "solicitud"
+    ]
+
+    if any(keyword in state["pregunta"].lower() for keyword in KEYWORDS_ABRIR_TICKET):
+        print("El nodo_rag a fallado, pero hay palabras relacionadas con abrir ticket.")
+        return "ticket"
+
+    print("RAG ha fallado, pediré más informaciones al usuario.")
+    return "info"
+
+
