@@ -344,3 +344,30 @@ workflow.add_edge("abrir_ticket", END);
 grafo = workflow.compile();
 
 
+
+mensajes_de_prueba = [
+    "¿Cuales son los pasos para dar de alta a un nuevo proveedor?",
+    "¿Quienes integran el comite de compra?.",
+    "¿Como se clasifican los proveedores?",
+    "¿Cuales son los plazos de pago por categoria?",
+    "¿Quién llego a la luna primero?"
+]
+
+PREGUNTA =    "¿Quienes integran el comite de compra?"
+
+while True:
+    PREGUNTA = input("Ingrese su pregunta (o escriba 'salir' para terminar): ")
+    if PREGUNTA.lower() == "salir":
+        break
+
+
+    respuesta = grafo.invoke({"pregunta": PREGUNTA})
+    print("")
+    print(f"PREGUNTA: {PREGUNTA}")
+    print(f"DECISIÓN DEl Agente: {respuesta['agente']['decision']} | URGENCIA: {respuesta['agente']['urgencia']} | ACCIÓN FINAL: {respuesta['accion_final']}")
+    print(f"RESPUESTA: {respuesta['respuesta']}")
+    if respuesta['citaciones']:
+        for i, citacion in enumerate(respuesta['citaciones']):
+            print(f"    - CITACIÓN {i + 1}:")
+            print(f"      Camino del documento: {citacion.metadata['source']}")
+            print(f"      Contenido: {citacion.page_content.replace('\n', '')}")
