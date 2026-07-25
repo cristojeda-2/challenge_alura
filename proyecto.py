@@ -68,3 +68,28 @@ def agente(mensaje: str) -> Dict:
     return salida.model_dump()
 
 
+"""RAG : Dar archivos de info especifica al LLM mediante archivos (pdf, imagenes, etc), sera la base de su conocimiento especifico de la empresa.
+"""
+
+# 1.- IMPORTANDO LIBRERIAS FASISS
+#!pip install -q langchain_community faiss-cpu langchain-text-splitters pymupdf
+
+#1. Importando librerías
+#2. Inicializando una lista vacía doc[]
+#3. Recorriendo los archivos PDF cargados en /content/
+from pathlib import Path
+from langchain_community.document_loaders import PyPDFLoader
+
+docs = []
+
+
+for n in Path("docs").glob("*.pdf"):
+    try:
+        loader = PyPDFLoader(str(n))
+        docs.extend(loader.load())
+        print(f"Archivo cargado: {n.name}")
+    except Exception as e:
+        print(f"Error cargando archivo: {n.name}: {e}")
+
+
+
