@@ -209,3 +209,26 @@ def registrar_pregunta(pregunta: str):
 
 
 
+#Seteando Landgraph (Gestor de Agentes)
+
+
+#2.- creando estructura para almacenar los estados
+from typing import TypedDict, Optional
+
+#3.- clase que representa el "Estado del Agente" y definiendo sus componentes:
+class AgentState(TypedDict, total=False):
+      pregunta: str
+      agente: dict
+      respuesta: Optional[str]
+      citaciones: Optional[list]
+      documentos_encontrados: Optional[bool]
+      rag_exito: bool
+      accion_final: str
+
+#4.- funciones que van a actualizar el estado del agente
+def nodo_agente(state: AgentState) -> AgentState:
+    print("ejecutando nodo agente...");
+    return {"agente": agente(state["pregunta"])};
+
+
+
