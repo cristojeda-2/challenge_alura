@@ -27,7 +27,7 @@ Dado el mensaje del usuario, devuelve SÓLO un JSON con:\n
     "campos_faltantes": ["..."]\n
 }\n
 Reglas:\n
-- **AUTO_RESOLVER**: Preguntas claras sobre las reglas o procedimientos descritos en las politicas (Ej.: "¿Puedo reembolsar el internet para mi oficina en casa?").\n
+- **AUTO_RESOLVER**: Preguntas claras sobre las reglas o procedimientos descritos en las politicas, o consultas puntuales sobre datos del inventario (stock, precio, proveedor, ubicacion, vencimiento, etc. de un producto o SKU) , "¿Cuánto es el stock actual del SKU FRI-098?").\n
 - **PEDIR_INFO**: Mensajes imprecisos o sin información para identificar el tema o el contexto (Ej.: "Necesito ayuda con una politica").\n
 - **ABRIR_TICKET**: Solicitudes de autorización, aprobación o requerimiento especial, o cuando el usuario solicita explicitamente abrir un ticket (Ej.: "Quiero solicitar mis vacaciones legales ").\n
 
@@ -72,13 +72,15 @@ def agente(mensaje: str) -> Dict:
 """
 
 # 1.- IMPORTANDO LIBRERIAS FASISS
-#!pip install -q langchain_community faiss-cpu langchain-text-splitters pymupdf
+#!pip install -q langchain_community faiss-cpu langchain-text-splitters pymupdf openpyxl
 
 #1. Importando librerías
 #2. Inicializando una lista vacía doc[]
 #3. Recorriendo los archivos PDF cargados en /content/
 from pathlib import Path
 from langchain_community.document_loaders import PyPDFLoader
+from langchain_core.documents import Document
+from openpyxl import load_workbook
 
 docs = []
 
@@ -92,12 +94,63 @@ for n in Path("docs").glob("*.pdf"):
         print(f"Error cargando archivo: {n.name}: {e}")
 
 
+# 2.1.- Cargando archivos XLSX (ej.: inventario de supermercado)
+# Cada fila se convierte en un Document en texto natural "Campo: valor",
+# usando la primera fila de cada hoja como encabezado.
+def cargar_documentos_excel(ruta: Path) -> List[Document]:
+    documentos = []
+    libro = load_workbook(ruta, data_only=True)
+
+    for nombre_hoja in libro.sheetnames:
+        hoja = libro[nombre_hoja]
+        filas = hoja.iter_rows(values_only=True)
+        encabezado = next(filas, None)
+        if not encabezado:
+            continue
+
+        for numero_fila, fila in enumerate(filas, start=2):
+            if all(valor is None for valor in fila):
+                continue
+
+            lineas = [
+                f"{campo}: {valor}"
+                for campo, valor in zip(encabezado, fila)
+                if campo is not None and valor is not None
+            ]
+            if not lineas:
+                continue
+
+            documentos.append(Document(
+                page_content="\n".join(lineas),
+                metadata={
+                    "source": str(ruta),
+                    "hoja": nombre_hoja,
+                    "fila": numero_fila
+                }
+            ))
+
+    return documentos
+
+
+docs_excel = []
+
+for n in Path("docs").glob("*.xlsx"):
+    try:
+        filas_cargadas = cargar_documentos_excel(n)
+        docs_excel.extend(filas_cargadas)
+        print(f"Archivo cargado: {n.name} ({len(filas_cargadas)} filas)")
+    except Exception as e:
+        print(f"Error cargando archivo: {n.name}: {e}")
+
+
 #3.- SEPARAndo DE LOS ARCHIVOS PDF EN CHUNKS O SPLITTER  AQUI CONTENIDO EN VARIABLE: DOCS_SPLITS
 from langchain_text_splitters import RecursiveCharacterTextSplitter
 
 splitter = RecursiveCharacterTextSplitter(chunk_size=300, chunk_overlap=30)
 
-docs_splits = splitter.split_documents(docs)
+# Las filas del xlsx ya son unidades atómicas: se agregan sin volver a
+# partirlas, para no cortar una fila de inventario a la mitad.
+docs_splits = splitter.split_documents(docs) + docs_excel
 
 
 # 5.- #CONFIGURAR EL MODELO DE EMBEDINGS
