@@ -308,3 +308,39 @@ def arista_decision_rag(state: AgentState) -> str:
     return "info"
 
 
+
+# 10,. Conectando el estado con el flujo de trabajo
+# Esta clase gestionará siempre el estado de nuestro agente en cada nodo y arista
+# clases importadas:
+from langgraph.graph import START, END, StateGraph
+workflow = StateGraph(AgentState)
+
+#Añadiendo nodos al flujo de trabajo
+workflow.add_node("agente", nodo_agente)
+#estructura para los otros 3 nodos
+workflow.add_node("auto_resolver", nodo_auto_resolver)
+workflow.add_node("pedir_info", nodo_pedir_info)
+workflow.add_node("abrir_ticket", nodo_abrir_ticket)
+
+#11.- Creando aristas y condiciones
+workflow.add_edge(START, "agente")
+#Debemos definir una función de decisión que determine a dónde ir después del nodo agente
+workflow.add_conditional_edges("agente", arista_decision_agente, {
+    "rag": "auto_resolver",
+    "info": "pedir_info",
+    "ticket": "abrir_ticket"
+})
+
+# Implementando aristas condicionales
+workflow.add_conditional_edges("auto_resolver", arista_decision_rag, {
+    "info": "pedir_info",
+    "ticket": "abrir_ticket",
+    "ok": END
+});
+
+workflow.add_edge("pedir_info", END);
+# añadiendo casos adicionales al flujo
+workflow.add_edge("abrir_ticket", END);
+grafo = workflow.compile();
+
+
